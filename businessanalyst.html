@@ -33,10 +33,10 @@
 <body>
 
 <h1>Business Analyst Tool</h1>
-<p class="sub">Paste a company URL and your OpenAI API key to get a structured business analysis powered by GPT-4o.</p>
+<p class="sub">Paste a company URL and your Mistral AI API key to get a structured business analysis powered by Mistral Large.</p>
 
-<label for="apiKey">OpenAI API Key</label>
-<input type="password" id="apiKey" placeholder="sk-..." />
+<label for="apiKey">Mistral AI API Key</label>
+<input type="password" id="apiKey" placeholder="paste-your-mistral-api-key" />
 
 <label for="urlInput">Company / Product URL</label>
 <input type="text" id="urlInput" placeholder="https://www.example.com" />
@@ -99,30 +99,29 @@ async function analyze() {
   errorEl.innerHTML = '';
   outputEl.innerHTML = '';
 
-  if (!apiKey) { errorEl.textContent = 'Please enter your OpenAI API key.'; return; }
+  if (!apiKey) { errorEl.textContent = 'Please enter your Mistral AI API key.'; return; }
   if (!url) { errorEl.textContent = 'Please enter a company URL.'; return; }
 
   btn.disabled = true;
-  statusEl.innerHTML = '<span class="spinner"></span> Contacting GPT-4o...';
+  statusEl.innerHTML = '<span class="spinner"></span> Contacting Mistral Large...';
 
   const prompt = PROMPT_TEMPLATE.replace('{URL}', url);
 
   try {
-    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    const res = await fetch('https://api.mistral.ai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${apiKey}`
       },
       body: JSON.stringify({
-        model: 'gpt-4o',
+        model: 'mistral-large-latest',
         temperature: 0.3,
         max_tokens: 4096,
         messages: [
           { role: 'system', content: 'You are a senior business analyst. Always respond with valid JSON only. No markdown, no explanation, just the JSON object.' },
           { role: 'user', content: prompt }
-        ],
-        response_format: { type: 'json_object' }
+        ]
       })
     });
 
@@ -136,7 +135,7 @@ async function analyze() {
 
     let biz;
     try { biz = JSON.parse(raw); }
-    catch { throw new Error('GPT-4o returned non-JSON output. Try again.'); }
+    catch { throw new Error('Mistral returned non-JSON output. Try again.'); }
 
     statusEl.innerHTML = '✅ Analysis complete.';
     renderOutput(biz, outputEl);
@@ -160,7 +159,7 @@ function renderOutput(biz, el) {
 
   const ps = biz.problem_solution || {};
   let prodRows = (ps.products_services || []).map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.how_it_solves)}</td></tr>`).join('');
-  html += `<div class="section"><h2>2. Problem Statement, Solution & Products/Services</h2><table class="kv-table"><tr><td>Problem</td><td>${esc(ps.problem)}</td></tr><tr><td>Solution</td><td>${esc(ps.solution)}</td></tr></table>${prodRows ? `<p style="margin-top:10px;font-weight:bold;font-size:13px;">Products / Services</p><table class="kv-table" style="margin-top:6px;"><tr><td><strong>Name</strong></td><td><strong>How it Solves the Problem</strong></td></tr>${prodRows}</table>` : ''}</div>`;
+  html += `<div class="section"><h2>2. Problem Statement, Solution & Products/Services</h2><table class="kv-table"><tr><td>Problem</td><td>${esc(ps.problem)}</td></tr><tr><td>Solution</td><td>${esc(ps.solution)}</td></tr></table>${prodRows ? `<table class="kv-table" style="margin-top:10px;"><tr><td><strong>Product/Service</strong></td><td><strong>How It Solves</strong></td></tr>${prodRows}</table>` : ''}</div>`;
 
   const rev = biz.revenue_model || {};
   let revRows = (rev.streams || []).map(s => `<tr><td>${esc(s.stream)}</td><td>${esc(s.description)}</td></tr>`).join('');
@@ -168,7 +167,7 @@ function renderOutput(biz, el) {
 
   const cost = biz.cost_structure || {};
   let costRows = (cost.items || []).map(c => `<tr><td>${esc(c.category)}</td><td>${esc(c.description)}</td></tr>`).join('');
-  html += `<div class="section"><h2>4. Cost Structure</h2><p>${esc(cost.summary)}</p>${costRows ? `<table class="kv-table" style="margin-top:10px;"><tr><td><strong>Category</strong></td><td><strong>Details</strong></td></tr>${costRows}</table>` : ''}</div>`;
+  html += `<div class="section"><h2>4. Cost Structure</h2><p>${esc(cost.summary)}</p>${costRows ? `<table class="kv-table" style="margin-top:10px;"><tr><td><strong>Category</strong></td><td><strong>Description</strong></td></tr>${costRows}</table>` : ''}</div>`;
 
   const procs = biz.processes || [];
   let procHtml = procs.map(p => `<div style="margin-bottom:12px;"><p style="font-weight:bold;font-size:14px;">${esc(p.name)}</p><p style="margin-top:4px;">${esc(p.description)}</p></div>`).join('');
@@ -176,7 +175,7 @@ function renderOutput(biz, el) {
 
   const ue = biz.unit_economics || {};
   let ueRows = (ue.metrics || []).map(m => `<tr><td>${esc(m.metric)}</td><td>${esc(m.estimate)}</td><td>${esc(m.note)}</td></tr>`).join('');
-  html += `<div class="section"><h2>6. Unit Economics Breakdown</h2><p>${esc(ue.summary)}</p>${ueRows ? `<table class="kv-table" style="margin-top:10px;"><tr><td><strong>Metric</strong></td><td><strong>Estimate</strong></td><td><strong>Notes / Assumptions</strong></td></tr>${ueRows}</table>` : ''}</div>`;
+  html += `<div class="section"><h2>6. Unit Economics Breakdown</h2><p>${esc(ue.summary)}</p>${ueRows ? `<table class="kv-table" style="margin-top:10px;"><tr><td><strong>Metric</strong></td><td><strong>Estimate</strong></td><td><strong>Note</strong></td></tr>${ueRows}</table>` : ''}</div>`;
 
   el.innerHTML = html;
 }
