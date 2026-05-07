@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Business Analyst Tool</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #f5f5f5; color: #222; padding: 24px; max-width: 900px; margin: 0 auto; }
+    h1 { font-size: 22px; margin-bottom: 4px; }
+    p.sub { font-size: 13px; color: #555; margin-bottom: 20px; }
+    label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 4px; margin-top: 14px; }
+    input[type="text"], input[type="password"] { width: 100%; padding: 8px 10px; font-size: 14px; border: 1px solid #ccc; border-radius: 4px; background: #fff; }
+    button { margin-top: 16px; padding: 9px 20px; font-size: 14px; background: #10a37f; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+    button:disabled { background: #aaa; cursor: not-allowed; }
+    button:hover:not(:disabled) { background: #0d8a6c; }
+    #status { margin-top: 14px; font-size: 13px; color: #555; min-height: 18px; }
+    #error { margin-top: 10px; font-size: 13px; color: #c00; }
+    #output { margin-top: 28px; }
+    .section { background: #fff; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 16px; padding: 16px 18px; }
+    .section h2 { font-size: 15px; margin-bottom: 10px; color: #10a37f; border-bottom: 1px solid #eee; padding-bottom: 6px; }
+    .section p, .section li { font-size: 14px; line-height: 1.65; color: #333; }
+    .section ul { padding-left: 18px; margin-top: 6px; }
+    .section ul li { margin-bottom: 4px; }
+    .kv-table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+    .kv-table td { padding: 6px 8px; font-size: 14px; border: 1px solid #e0e0e0; vertical-align: top; }
+    .kv-table tr:nth-child(even) td { background: #f9f9f9; }
+    .kv-table td:first-child { font-weight: bold; width: 38%; }
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #aaa; border-top-color: #10a37f; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 6px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<h1>Business Analyst Tool</h1>
+<p class="sub">Paste a company URL and your OpenAI API key to get a structured business analysis powered by GPT-4o.</p>
+
+<label for="apiKey">OpenAI API Key</label>
+<input type="password" id="apiKey" placeholder="sk-..." />
+
+<label for="urlInput">Company / Product URL</label>
+<input type="text" id="urlInput" placeholder="https://www.example.com" />
+
+<button id="analyzeBtn" onclick="analyze()">Analyze Business</button>
+
+<div id="status"></div>
+<div id="error"></div>
+<div id="output"></div>
+
+<script>
+const PROMPT_TEMPLATE = `You are a senior business analyst. Analyze the company described at this URL: {URL}
+
+Using publicly available knowledge about this company, provide a thorough structured analysis in the following JSON format. Return ONLY valid JSON, no markdown, no extra text.
+
+{
+  "name": "Company name",
+  "industry": "Industry sector",
+  "problem_solution": {
+    "problem": "What core problem does this company solve? Include size and impact of the problem.",
+    "solution": "What is the overall solution approach?",
+    "products_services": [
+      { "name": "Product/Service name", "how_it_solves": "How this specific product/service solves the problem" }
+    ]
+  },
+  "revenue_model": {
+    "summary": "How does the company earn revenue?",
+    "streams": [
+      { "stream": "Revenue stream name", "description": "Brief description" }
+    ]
+  },
+  "cost_structure": {
+    "summary": "Overview of cost structure",
+    "items": [
+      { "category": "Cost category (e.g. COGS, R&D, Salaries, Rent/Infrastructure, Sales & Marketing)", "description": "Details" }
+    ]
+  },
+  "processes": [
+    {
+      "name": "Process name (e.g. Procure-to-Pay, Order-to-Cash, Hire-to-Retire, Record-to-Report, Lead-to-Order, etc.)",
+      "description": "What this process involves in the context of this company, step by step"
+    }
+  ],
+  "unit_economics": {
+    "summary": "High-level unit economics narrative",
+    "metrics": [
+      { "metric": "Metric name (e.g. CAC, LTV, Gross Margin, Payback Period, ARPU, Churn Rate)", "estimate": "Estimated value or range", "note": "Context or assumption" }
+    ]
+  }
+}`;
+
+async function analyze() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const url = document.getElementById('urlInput').value.trim();
+  const statusEl = document.getElementById('status');
+  const errorEl = document.getElementById('error');
+  const outputEl = document.getElementById('output');
+  const btn = document.getElementById('analyzeBtn');
+
+  errorEl.innerHTML = '';
+  outputEl.innerHTML = '';
+
+  if (!apiKey) { errorEl.textContent = 'Please enter your OpenAI API key.'; return; }
+  if (!url) { errorEl.textContent = 'Please enter a company URL.'; return; }
+
+  btn.disabled = true;
+  statusEl.innerHTML = '<span class="spinner"></span> Contacting GPT-4o...';
+
+  const prompt = PROMPT_TEMPLATE.replace('{URL}', url);
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o',
+        temperature: 0.3,
+        max_tokens: 4096,
+        messages: [
+          { role: 'system', content: 'You are a senior business analyst. Always respond with valid JSON only. No markdown, no explanation, just the JSON object.' },
+          { role: 'user', content: prompt }
+        ],
+        response_format: { type: 'json_object' }
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const raw = data?.choices?.[0]?.message?.content || '';
+
+    let biz;
+    try { biz = JSON.parse(raw); }
+    catch { throw new Error('GPT-4o returned non-JSON output. Try again.'); }
+
+    statusEl.innerHTML = '✅ Analysis complete.';
+    renderOutput(biz, outputEl);
+
+  } catch (e) {
+    statusEl.innerHTML = '';
+    errorEl.textContent = 'Error: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function esc(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderOutput(biz, el) {
+  let html = '';
+
+  html += `<div class="section"><h2>1. Company Overview</h2><table class="kv-table"><tr><td>Name</td><td>${esc(biz.name)}</td></tr><tr><td>Industry</td><td>${esc(biz.industry)}</td></tr></table></div>`;
+
+  const ps = biz.problem_solution || {};
+  let prodRows = (ps.products_services || []).map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.how_it_solves)}</td></tr>`).join('');
+  html += `<div class="section"><h2>2. Problem Statement, Solution & Products/Services</h2><table class="kv-table"><tr><td>Problem</td><td>${esc(ps.problem)}</td></tr><tr><td>Solution</td><td>${esc(ps.solution)}</td></tr></table>${prodRows ? `<p style="margin-top:10px;font-weight:bold;font-size:13px;">Products / Services</p><table class="kv-table" style="margin-top:6px;"><tr><td><strong>Name</strong></td><td><strong>How it Solves the Problem</strong></td></tr>${prodRows}</table>` : ''}</div>`;
+
+  const rev = biz.revenue_model || {};
+  let revRows = (rev.streams || []).map(s => `<tr><td>${esc(s.stream)}</td><td>${esc(s.description)}</td></tr>`).join('');
+  html += `<div class="section"><h2>3. Revenue Model</h2><p>${esc(rev.summary)}</p>${revRows ? `<table class="kv-table" style="margin-top:10px;"><tr><td><strong>Stream</strong></td><td><strong>Description</strong></td></tr>${revRows}</table>` : ''}</div>`;
+
+  const cost = biz.cost_structure || {};
+  let costRows = (cost.items || []).map(c => `<tr><td>${esc(c.category)}</td><td>${esc(c.description)}</td></tr>`).join('');
+  html += `<div class="section"><h2>4. Cost Structure</h2><p>${esc(cost.summary)}</p>${costRows ? `<table class="kv-table" style="margin-top:10px;"><tr><td><strong>Category</strong></td><td><strong>Details</strong></td></tr>${costRows}</table>` : ''}</div>`;
+
+  const procs = biz.processes || [];
+  let procHtml = procs.map(p => `<div style="margin-bottom:12px;"><p style="font-weight:bold;font-size:14px;">${esc(p.name)}</p><p style="margin-top:4px;">${esc(p.description)}</p></div>`).join('');
+  html += `<div class="section"><h2>5. Processes (P2P, O2C & More)</h2>${procHtml || '<p>No process data available.</p>'}</div>`;
+
+  const ue = biz.unit_economics || {};
+  let ueRows = (ue.metrics || []).map(m => `<tr><td>${esc(m.metric)}</td><td>${esc(m.estimate)}</td><td>${esc(m.note)}</td></tr>`).join('');
+  html += `<div class="section"><h2>6. Unit Economics Breakdown</h2><p>${esc(ue.summary)}</p>${ueRows ? `<table class="kv-table" style="margin-top:10px;"><tr><td><strong>Metric</strong></td><td><strong>Estimate</strong></td><td><strong>Notes / Assumptions</strong></td></tr>${ueRows}</table>` : ''}</div>`;
+
+  el.innerHTML = html;
+}
+</script>
+</body>
+</html>
